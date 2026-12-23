@@ -1,0 +1,153 @@
+<!DOCTYPE html><html lang="zh-Hant"><head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veeva & Concur 拜訪排程與對帳助手</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    .tab-btn.active { background-color: #2563eb; color: #fff; }
+  </style></head><body class="bg-slate-50 text-slate-800 min-h-screen pb-20">
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold text-slate-900">Veeva & Concur 拜訪助手</h1>
+        <p class="text-xs text-slate-500">單機離線版 · 資料自動儲存於瀏覽器</p>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="switchTab('today')" id="nav-today" class="tab-btn active px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">今日拜訪</button>
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">進度儀表板</button>
+        <button onclick="switchTab('export')" id="nav-export" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">對帳與匯出</button>
+        <button onclick="switchTab('manage')" id="nav-manage" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">名單管理</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 py-5 space-y-5">
+    <!-- TAB 1: 今日拜訪 -->
+    <section id="tab-today" class="space-y-4">
+      <!-- 日均目標提示條 -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-blue-900 font-semibold">本月目標進度：</span>
+          <span id="today-summary-text" class="text-blue-800">計算中...</span>
+        </div>
+        <span id="today-daily-pace" class="bg-blue-600 text-white px-2.5 py-1 rounded-full text-xs font-semibold">建議每日 Call: - 位</span>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">拜訪日期</label>
+            <input type="date" id="visit-date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">今天要去醫院</label>
+            <select id="visit-hospital" onchange="renderRecommendations()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">自動代入人數</label>
+            <div class="flex gap-2">
+              <input type="number" id="auto-pick-count" value="5" min="1" max="30" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <button onclick="autoSelectDoctors()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm whitespace-nowrap hover:bg-slate-700">重新代入</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 醫院快速按鈕 -->
+        <div>
+          <p class="text-xs text-slate-500 mb-2">快速切換醫院：</p>
+          <div id="hospital-quick-btns" class="flex flex-wrap gap-2"></div>
+        </div>
+      </div>
+
+      <!-- 推薦醫師名單 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-slate-900 text-sm">智慧推薦拜訪名單 <span class="text-xs font-normal text-slate-500">（優先排序：剩餘次數多 → A&gt;B&gt;C → 最久未訪）</span></h2>
+          <span id="selected-count-badge" class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">已選 0 位</span>
+        </div>
+        <div id="doctor-recommend-list" class="divide-y divide-slate-100"></div>
+        <div class="pt-3 flex justify-end">
+          <button onclick="saveTodayCalls()" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-xl text-sm shadow hover:bg-blue-700 transition">確認儲存今日拜訪紀錄</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 進度儀表板 -->
+    <section id="tab-dashboard" class="hidden space-y-4">
+      <!-- 工作天數與總 Call 數計算卡片 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-slate-900">本月工作天數與 Call 數規劃</h2>
+          <span class="text-xs text-slate-500">修改天數會自動儲存並即時重算日均目標</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-50 rounded-lg p-3 border border-slate-200">
+            <label class="block text-xs text-slate-500 mb-1">本月工作天數</label>
+            <input type="number" id="work-days-total" min="1" max="31" value="22" onchange="saveWorkDays()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-base font-bold text-slate-900" />
+          </div>
+          <div class="bg-slate-50 rounded-lg p-3 border border-slate-200">
+            <label class="block text-xs text-slate-500 mb-1">本月剩餘工作天</label>
+            <input type="number" id="work-days-left" min="1" max="31" value="8" onchange="saveWorkDays()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-base font-bold text-slate-900" />
+          </div>
+          <div class="bg-blue-50 rounded-lg p-3 border border-blue-200">
+            <p class="text-xs text-blue-700 mb-1">本月總目標 Call 數</p>
+            <p id="stat-total-target" class="text-xl font-bold text-blue-900">0</p>
+            <p id="stat-total-done-left" class="text-[11px] text-blue-700 mt-0.5">已完成 0 / 剩餘 0</p>
+          </div>
+          <div class="bg-emerald-50 rounded-lg p-3 border border-emerald-200">
+            <p class="text-xs text-emerald-700 mb-1">一天該 Call 幾位</p>
+            <p id="stat-daily-avg" class="text-xl font-bold text-emerald-900">0.0 位</p>
+            <p id="stat-daily-remain" class="text-[11px] text-emerald-700 mt-0.5">剩餘日均需補 0.0 位</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- A/B/C Call Rate -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <h2 class="font-bold text-slate-900">A / B / C 級 Call Rate 進度</h2>
+        <div id="grade-progress-container" class="space-y-3"></div>
+      </div>
+
+      <!-- 各醫院未達標清單 -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-slate-900">醫師達成明細</h2>
+          <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" id="filter-incomplete-only" onchange="renderDashboard()" class="rounded" />
+            僅顯示本月未達標醫師
+          </label>
+        </div>
+        <div id="dashboard-doctor-list" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 對帳與匯出 -->
+    <section id="tab-export" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-slate-900">拜訪紀錄對帳清單</h2>
+            <p class="text-xs text-slate-500 mt-0.5">在 Concur Key 完後打勾標記「已入 Concur」，並可填寫金額方便多筆刷卡單對帳。</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportConcurExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium">匯出 Excel (.xlsx)</button>
+            <button onclick="exportVeevaCsv()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium">匯出 CSV</button>
+          </div>
+        </div>
+        <div id="concur-log-table" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 客戶名單管理 -->
+    <section id="tab-manage" class="hidden space-y-4">
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-bold text-slate-900">匯入客戶名單（支援 Excel .xlsx / .xls / .csv）</h2>
+          <button onclick="downloadSampleExcel()" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-medium hover:bg-emerald-100">下載 Excel 範例檔 (.xlsx)</button>
+        </div>
+
+        <div class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center space-y-2 bg-slate-50">
+          <p class="text-sm text-slate-700 font-
