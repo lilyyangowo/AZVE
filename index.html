@@ -1,111 +1,78 @@
-<!DOCTYPE html>
-<html lang="zh-Hant">
-<head>
+<!DOCTYPE html><html lang="zh-Hant"><head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Veeva & Concur 拜訪排程與對帳助手</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
   <style>
-    body {
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
-    }
-    .tab-btn.active {
-      background-color: #2563eb;
-      color: #ffffff;
-    }
-  </style>
-</head>
-<body class="bg-slate-50 text-slate-800 min-h-screen pb-24">
-  <!-- Header 導覽列 -->
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif; }
+    .tab-btn.active { background-color: #2563eb; color: #fff; }
+  </style></head><body class="bg-slate-50 text-slate-800 min-h-screen pb-20">
+  <!-- Header -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
-    <div class="max-w-4xl mx-auto px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
-        <h1 class="text-lg font-bold text-slate-900">Veeva &amp; Concur 拜訪助手</h1>
+        <h1 class="text-lg font-bold text-slate-900">Veeva & Concur 拜訪助手</h1>
         <p class="text-xs text-slate-500">單機離線版 · 資料自動儲存於瀏覽器</p>
       </div>
-      <nav class="flex flex-wrap gap-2">
-        <button type="button" onclick="switchTab('today')" id="nav-today" class="tab-btn active px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">今日拜訪</button>
-        <button type="button" onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">進度儀表板</button>
-        <button type="button" onclick="switchTab('export')" id="nav-export" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">對帳與匯出</button>
-        <button type="button" onclick="switchTab('manage')" id="nav-manage" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">名單管理</button>
-      </nav>
+      <div class="flex gap-2">
+        <button onclick="switchTab('today')" id="nav-today" class="tab-btn active px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">今日拜訪</button>
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">進度儀表板</button>
+        <button onclick="switchTab('export')" id="nav-export" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">對帳與匯出</button>
+        <button onclick="switchTab('manage')" id="nav-manage" class="tab-btn px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 transition">名單管理</button>
+      </div>
     </div>
   </header>
 
   <main class="max-w-4xl mx-auto px-4 py-5 space-y-5">
-    <!-- 內建提示訊息條（取代 alert） -->
-    <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900 transition-all"></div>
-
-    <!-- 自訂確認視窗（取代 confirm） -->
-    <div id="confirm-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-sm w-full p-5 space-y-4">
-        <h3 class="font-bold text-slate-900 text-base">確認操作</h3>
-        <p id="confirm-modal-text" class="text-sm text-slate-600"></p>
-        <div class="flex justify-end gap-2">
-          <button type="button" onclick="closeConfirmModal(false)" class="px-4 py-2 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">取消</button>
-          <button type="button" onclick="closeConfirmModal(true)" class="px-4 py-2 rounded-lg text-sm font-medium bg-red-600 text-white hover:bg-red-700">確定清空</button>
-        </div>
-      </div>
-    </div>
-
     <!-- TAB 1: 今日拜訪 -->
     <section id="tab-today" class="space-y-4">
-      <!-- 頂部藍色提示條 -->
       <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-3">
           <span class="text-blue-900 font-semibold">本月目標進度：</span>
           <span id="today-summary-text" class="text-blue-800">計算中...</span>
         </div>
         <span id="today-daily-pace" class="bg-blue-600 text-white px-2.5 py-1 rounded-full text-xs font-semibold">建議每日 Call: - 位</span>
       </div>
 
-      <!-- 日期與醫院選擇 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label for="visit-date" class="block text-xs font-medium text-slate-600 mb-1">拜訪日期</label>
-            <input type="date" id="visit-date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <label class="block text-xs font-medium text-slate-600 mb-1">拜訪日期</label>
+            <input type="date" id="visit-date" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
           </div>
           <div>
-            <label for="visit-hospital" class="block text-xs font-medium text-slate-600 mb-1">今天要去醫院</label>
-            <select id="visit-hospital" onchange="autoSelectDoctors()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <label class="block text-xs font-medium text-slate-600 mb-1">今天要去醫院</label>
+            <select id="visit-hospital" onchange="renderRecommendations()" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white"></select>
           </div>
           <div>
-            <label for="auto-pick-count" class="block text-xs font-medium text-slate-600 mb-1">自動代入人數</label>
+            <label class="block text-xs font-medium text-slate-600 mb-1">自動代入人數</label>
             <div class="flex gap-2">
-              <input type="number" id="auto-pick-count" value="5" min="1" max="30" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-              <button type="button" onclick="autoSelectDoctors()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm whitespace-nowrap hover:bg-slate-700 transition">重新代入</button>
+              <input type="number" id="auto-pick-count" value="5" min="1" max="30" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              <button onclick="autoSelectDoctors()" class="px-3 py-2 bg-slate-800 text-white rounded-lg text-sm whitespace-nowrap hover:bg-slate-700">重新代入</button>
             </div>
           </div>
         </div>
-
-        <!-- 快速切換醫院 -->
         <div>
           <p class="text-xs text-slate-500 mb-2">快速切換醫院：</p>
           <div id="hospital-quick-btns" class="flex flex-wrap gap-2"></div>
         </div>
       </div>
 
-      <!-- 智慧推薦拜訪名單 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="font-bold text-slate-900 text-sm">
-            智慧推薦拜訪名單
-            <span class="text-xs font-normal text-slate-500">（優先排序：剩餘次數多 → A&gt;B&gt;C → 最久未訪）</span>
-          </h2>
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-slate-900 text-sm">智慧推薦拜訪名單 <span class="text-xs font-normal text-slate-500">（優先排序：剩餘次數多 → A&gt;B&gt;C → 最久未訪）</span></h2>
           <span id="selected-count-badge" class="text-xs font-semibold text-blue-600 bg-blue-50 px-2.5 py-1 rounded-full">已選 0 位</span>
         </div>
         <div id="doctor-recommend-list" class="divide-y divide-slate-100"></div>
         <div class="pt-3 flex justify-end">
-          <button type="button" onclick="saveTodayCalls()" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-xl text-sm shadow hover:bg-blue-700 transition">確認儲存今日拜訪紀錄</button>
+          <button onclick="saveTodayCalls()" class="px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-xl text-sm shadow hover:bg-blue-700 transition">確認儲存今日拜訪紀錄</button>
         </div>
       </div>
     </section>
 
     <!-- TAB 2: 進度儀表板 -->
     <section id="tab-dashboard" class="hidden space-y-4">
-      <!-- 本月工作天數與 Call 數規劃 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-bold text-slate-900">本月工作天數與 Call 數規劃</h2>
@@ -113,11 +80,11 @@
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-slate-50 rounded-lg p-3 border border-slate-200">
-            <label for="work-days-total" class="block text-xs text-slate-500 mb-1">本月工作天數</label>
+            <label class="block text-xs text-slate-500 mb-1">本月工作天數</label>
             <input type="number" id="work-days-total" min="1" max="31" value="22" onchange="saveWorkDays()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-base font-bold text-slate-900" />
           </div>
           <div class="bg-slate-50 rounded-lg p-3 border border-slate-200">
-            <label for="work-days-left" class="block text-xs text-slate-500 mb-1">本月剩餘工作天</label>
+            <label class="block text-xs text-slate-500 mb-1">本月剩餘工作天</label>
             <input type="number" id="work-days-left" min="1" max="31" value="8" onchange="saveWorkDays()" class="w-full bg-white border border-slate-300 rounded px-2 py-1 text-base font-bold text-slate-900" />
           </div>
           <div class="bg-blue-50 rounded-lg p-3 border border-blue-200">
@@ -133,18 +100,16 @@
         </div>
       </div>
 
-      <!-- A / B / C 級 Call Rate 進度 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <h2 class="font-bold text-slate-900">A / B / C 級 Call Rate 進度</h2>
         <div id="grade-progress-container" class="space-y-3"></div>
       </div>
 
-      <!-- 醫師達成明細 -->
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-bold text-slate-900">醫師達成明細</h2>
           <label class="flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
-            <input type="checkbox" id="filter-incomplete-only" onchange="renderDashboard()" class="rounded text-blue-600" />
+            <input type="checkbox" id="filter-incomplete-only" onchange="renderDashboard()" class="rounded" />
             僅顯示本月未達標醫師
           </label>
         </div>
@@ -161,20 +126,20 @@
             <p class="text-xs text-slate-500 mt-0.5">在 Concur Key 完後打勾標記「已入 Concur」，並可填寫金額方便多筆刷卡單對帳。</p>
           </div>
           <div class="flex gap-2">
-            <button type="button" onclick="exportConcurExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium transition">匯出 Excel (.xlsx)</button>
-            <button type="button" onclick="exportVeevaCsv()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium transition">匯出 CSV</button>
+            <button onclick="exportConcurExcel()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium">匯出 Excel (.xlsx)</button>
+            <button onclick="exportVeevaCsv()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-medium">匯出 CSV</button>
           </div>
         </div>
         <div id="concur-log-table" class="overflow-x-auto"></div>
       </div>
     </section>
 
-    <!-- TAB 4: 名單管理 -->
+    <!-- TAB 4: 客戶名單管理 -->
     <section id="tab-manage" class="hidden space-y-4">
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h2 class="font-bold text-slate-900">匯入客戶名單（支援 Excel .xlsx / .xls / .csv）</h2>
-          <button type="button" onclick="downloadSampleExcel()" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-medium hover:bg-emerald-100 transition">下載 Excel 範例檔 (.xlsx)</button>
+          <button onclick="downloadSampleExcel()" class="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-medium hover:bg-emerald-100">下載 Excel 範例檔 (.xlsx)</button>
         </div>
 
         <div class="border-2 border-dashed border-slate-300 rounded-xl p-5 text-center space-y-2 bg-slate-50">
@@ -184,11 +149,11 @@
         </div>
 
         <div>
-          <label for="import-textarea" class="block text-xs font-medium text-slate-600 mb-1">匯入預覽 / 也可直接貼上 CSV 文字（格式：醫院,科別,醫師姓名,級數,本月目標次數）</label>
-          <textarea id="import-textarea" rows="5" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="馬偕,胸腔內科,陳醫師,A,4"></textarea>
-          <div class="mt-2 flex flex-wrap gap-2">
-            <button type="button" onclick="importFromTextarea(false)" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition">覆蓋匯入名單</button>
-            <button type="button" onclick="importFromTextarea(true)" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700 transition">附加至現有名單</button>
+          <label class="block text-xs font-medium text-slate-600 mb-1">匯入預覽 / 也可直接貼上 CSV 文字（格式：醫院,科別,醫師姓名,級數,本月目標次數）</label>
+          <textarea id="import-textarea" rows="5" class="w-full border border-slate-300 rounded-lg p-2.5 text-xs font-mono" placeholder="馬偕,胸腔內科,陳醫師,A,4"></textarea>
+          <div class="mt-2 flex gap-2">
+            <button onclick="importFromTextarea(false)" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700">覆蓋匯入名單</button>
+            <button onclick="importFromTextarea(true)" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm font-medium hover:bg-slate-700">附加至現有名單</button>
           </div>
         </div>
       </div>
@@ -196,8 +161,8 @@
       <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap gap-2 justify-between items-center">
         <span class="text-sm text-slate-600">資料維護與備份</span>
         <div class="flex gap-2">
-          <button type="button" onclick="backupJson()" class="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs hover:bg-slate-200 transition">下載 JSON 備份</button>
-          <button type="button" onclick="resetMonthlyLogs()" class="px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs hover:bg-red-100 transition">月初一鍵清空拜訪紀錄</button>
+          <button onclick="backupJson()" class="px-3 py-1.5 bg-slate-100 text-slate-700 rounded-lg text-xs hover:bg-slate-200">下載 JSON 備份</button>
+          <button onclick="resetMonthlyLogs()" class="px-3 py-1.5 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs hover:bg-red-100">月初一鍵清空拜訪紀錄</button>
         </div>
       </div>
     </section>
@@ -208,7 +173,6 @@
     const STORAGE_KEY_LOGS = 'vc_assistant_logs_v1';
     const STORAGE_KEY_WORKDAYS = 'vc_assistant_workdays_v1';
 
-    // 預設客戶名單
     const DEFAULT_DOCTORS = [
       { id: 'd1', hospital: '台大', dept: '胸腔內科', name: '謝醫師', grade: 'A', target: 4 },
       { id: 'd2', hospital: '台大', dept: '風免科', name: '李醫師', grade: 'A', target: 4 },
@@ -223,540 +187,17 @@
       { id: 'd11', hospital: '部北', dept: '胸腔內科', name: '劉醫師', grade: 'C', target: 1 }
     ];
 
-    // 安全讀取 localStorage，避免舊資料格式異常導致程式中斷
-    function safeLoadJson(key, fallback) {
-      try {
-        const raw = localStorage.getItem(key);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        return parsed !== null && parsed !== undefined ? parsed : fallback;
-      } catch (e) {
-        return fallback;
-      }
-    }
-
-    let doctors = safeLoadJson(STORAGE_KEY_DOCS, null);
-    if (!Array.isArray(doctors) || !doctors.length) {
-      doctors = DEFAULT_DOCTORS.slice();
-    }
-
-    let logs = safeLoadJson(STORAGE_KEY_LOGS, []);
-    if (!Array.isArray(logs)) {
-      logs = [];
-    }
-
-    let workDays = safeLoadJson(STORAGE_KEY_WORKDAYS, { total: 22, left: 8 });
-    if (!workDays || typeof workDays !== 'object') {
-      workDays = { total: 22, left: 8 };
-    }
-
+    let doctors = JSON.parse(localStorage.getItem(STORAGE_KEY_DOCS) || 'null') || DEFAULT_DOCTORS;
+    let logs = JSON.parse(localStorage.getItem(STORAGE_KEY_LOGS) || '[]');
+    let workDays = JSON.parse(localStorage.getItem(STORAGE_KEY_WORKDAYS) || '{"total":22,"left":8}');
     let selectedDoctorIds = new Set();
-    let toastTimer = null;
-    let confirmCallback = null;
-
-    // 內建 Toast 提示
-    function showToast(msg, type = 'info') {
-      const el = document.getElementById('toast-banner');
-      el.textContent = msg;
-      el.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white transition-all ' +
-        (type === 'error' ? 'bg-red-600' : type === 'success' ? 'bg-emerald-600' : 'bg-slate-900');
-      el.classList.remove('hidden');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add('hidden');
-      }, 2800);
-    }
-
-    // 自訂確認彈窗
-    function openConfirmModal(msg, onConfirm) {
-      document.getElementById('confirm-modal-text').textContent = msg;
-      document.getElementById('confirm-modal').classList.remove('hidden');
-      confirmCallback = onConfirm;
-    }
-
-    function closeConfirmModal(confirmed) {
-      document.getElementById('confirm-modal').classList.add('hidden');
-      const cb = confirmCallback;
-      confirmCallback = null;
-      if (confirmed && typeof cb === 'function') cb();
-    }
 
     function saveData() {
-      try {
-        localStorage.setItem(STORAGE_KEY_DOCS, JSON.stringify(doctors));
-        localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(logs));
-        localStorage.setItem(STORAGE_KEY_WORKDAYS, JSON.stringify(workDays));
-      } catch (e) {
-        showToast('瀏覽器儲存空間不足或受限制', 'error');
-      }
+      localStorage.setItem(STORAGE_KEY_DOCS, JSON.stringify(doctors));
+      localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(logs));
+      localStorage.setItem(STORAGE_KEY_WORKDAYS, JSON.stringify(workDays));
     }
 
     function todayStr() {
-      const d = new Date();
-      const yyyy = d.getFullYear();
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
-      return `${yyyy}-${mm}-${dd}`;
+      return new Date().toISOString().split('T')[0];
     }
-
-    function switchTab(tab) {
-      ['today', 'dashboard', 'export', 'manage'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
-        document.getElementById('nav-' + t).classList.toggle('active', t === tab);
-      });
-      if (tab === 'today') {
-        renderTodayStats();
-        renderRecommendations();
-      }
-      if (tab === 'dashboard') renderDashboard();
-      if (tab === 'export') renderConcurTable();
-    }
-
-    function getCallStats() {
-      const totalTarget = doctors.reduce((s, d) => s + Number(d.target || 0), 0);
-      const totalDone = logs.length;
-      const totalLeft = Math.max(0, totalTarget - totalDone);
-      const totalDays = Math.max(1, Number(workDays.total || 22));
-      const leftDays = Math.max(1, Number(workDays.left || 1));
-      return {
-        totalTarget,
-        totalDone,
-        totalLeft,
-        totalDays,
-        leftDays,
-        dailyAvg: totalTarget / totalDays,
-        dailyRemain: totalLeft / leftDays
-      };
-    }
-
-    function saveWorkDays() {
-      workDays.total = Math.max(1, Number(document.getElementById('work-days-total').value || 22));
-      workDays.left = Math.max(1, Number(document.getElementById('work-days-left').value || 1));
-      saveData();
-      renderDashboard();
-      renderTodayStats();
-      showToast('已更新本月工作天數', 'success');
-    }
-
-    function renderTodayStats() {
-      const st = getCallStats();
-      document.getElementById('today-summary-text').textContent =
-        `工作天 ${st.totalDays} 天（剩 ${st.leftDays} 天）｜總目標 ${st.totalTarget} 次（已做 ${st.totalDone} / 剩 ${st.totalLeft}）`;
-      document.getElementById('today-daily-pace').textContent =
-        `日均目標 ${st.dailyAvg.toFixed(1)} 位 ｜ 剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
-    }
-
-    function getDoctorDoneCount(docId) {
-      return logs.filter(l => l.doctorId === docId).length;
-    }
-
-    function getDoctorLastDate(docId) {
-      const dl = logs.filter(l => l.doctorId === docId).map(l => l.date).sort();
-      return dl.length ? dl[dl.length - 1] : '';
-    }
-
-    function populateHospitals() {
-      const hospitals = [...new Set(doctors.map(d => d.hospital))];
-      const sel = document.getElementById('visit-hospital');
-      const cur = sel.value;
-      sel.innerHTML = hospitals.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('');
-      if (cur && hospitals.includes(cur)) sel.value = cur;
-
-      const btns = document.getElementById('hospital-quick-btns');
-      btns.innerHTML = hospitals.map(h => `
-        <button type="button" onclick="selectHospitalQuick('${escapeJs(h)}')"
-          class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-xs font-medium transition">${escapeHtml(h)}</button>
-      `).join('');
-    }
-
-    function selectHospitalQuick(hospital) {
-      document.getElementById('visit-hospital').value = hospital;
-      autoSelectDoctors();
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function escapeJs(str) {
-      return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    }
-
-    // 智慧排序：剩餘次數多 → A>B>C → 最久未訪
-    function getSortedDoctorsForHospital(hospital) {
-      const gradeRank = { A: 1, B: 2, C: 3 };
-      return doctors
-        .filter(d => d.hospital === hospital)
-        .map(d => {
-          const done = getDoctorDoneCount(d.id);
-          const rem = Math.max(0, Number(d.target || 0) - done);
-          const last = getDoctorLastDate(d.id);
-          return { ...d, done, rem, last };
-        })
-        .sort((a, b) => {
-          if (b.rem !== a.rem) return b.rem - a.rem;
-          if ((gradeRank[a.grade] || 9) !== (gradeRank[b.grade] || 9)) {
-            return (gradeRank[a.grade] || 9) - (gradeRank[b.grade] || 9);
-          }
-          return (a.last || '0000-00-00').localeCompare(b.last || '0000-00-00');
-        });
-    }
-
-    function autoSelectDoctors() {
-      const hospital = document.getElementById('visit-hospital').value;
-      const count = Math.max(1, Number(document.getElementById('auto-pick-count').value || 5));
-      const list = getSortedDoctorsForHospital(hospital);
-      selectedDoctorIds = new Set(list.slice(0, count).map(d => d.id));
-      renderRecommendations();
-    }
-
-    function toggleDoctor(id) {
-      if (selectedDoctorIds.has(id)) selectedDoctorIds.delete(id);
-      else selectedDoctorIds.add(id);
-      renderRecommendations();
-    }
-
-    function renderRecommendations() {
-      const hospital = document.getElementById('visit-hospital').value;
-      const list = getSortedDoctorsForHospital(hospital);
-      const container = document.getElementById('doctor-recommend-list');
-      document.getElementById('selected-count-badge').textContent = `已選 ${selectedDoctorIds.size} 位`;
-
-      if (!list.length) {
-        container.innerHTML = `<p class="text-sm text-slate-500 py-4 text-center">此醫院尚無客戶資料</p>`;
-        return;
-      }
-
-      container.innerHTML = list.map(d => {
-        const checked = selectedDoctorIds.has(d.id);
-        const badgeColor = d.grade === 'A'
-          ? 'bg-rose-100 text-rose-700'
-          : d.grade === 'B'
-            ? 'bg-amber-100 text-amber-700'
-            : 'bg-slate-100 text-slate-700';
-        return `
-          <label class="flex items-center justify-between py-3 px-2 rounded-lg hover:bg-slate-50 cursor-pointer">
-            <div class="flex items-center gap-3">
-              <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleDoctor('${escapeJs(d.id)}')" class="w-4 h-4 rounded text-blue-600" />
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-semibold text-sm text-slate-900">${escapeHtml(d.name)}</span>
-                  <span class="text-[11px] font-bold px-1.5 py-0.5 rounded ${badgeColor}">${escapeHtml(d.grade)}</span>
-                  <span class="text-xs text-slate-500">${escapeHtml(d.dept || '')}</span>
-                </div>
-                <p class="text-xs text-slate-500 mt-0.5">已完成 ${d.done}/${d.target} 次 · 上次拜訪：${d.last || '本月尚無'}</p>
-              </div>
-            </div>
-            <span class="text-xs font-semibold ${d.rem > 0 ? 'text-blue-600' : 'text-emerald-600'}">
-              ${d.rem > 0 ? '剩 ' + d.rem + ' 次' : '已達標'}
-            </span>
-          </label>
-        `;
-      }).join('');
-    }
-
-    function saveTodayCalls() {
-      const date = document.getElementById('visit-date').value || todayStr();
-      if (!selectedDoctorIds.size) {
-        showToast('請先勾選至少一位醫師！', 'error');
-        return;
-      }
-      let added = 0;
-      selectedDoctorIds.forEach(docId => {
-        const doc = doctors.find(d => d.id === docId);
-        if (!doc) return;
-        const dup = logs.some(l => l.date === date && l.doctorId === docId);
-        if (!dup) {
-          logs.push({
-            id: 'l_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            date,
-            doctorId: doc.id,
-            hospital: doc.hospital,
-            name: doc.name,
-            grade: doc.grade,
-            concurDone: false,
-            amount: ''
-          });
-          added++;
-        }
-      });
-      saveData();
-      renderTodayStats();
-      renderRecommendations();
-      if (added > 0) {
-        showToast(`已成功儲存 ${added} 筆 ${date} 的拜訪紀錄！`, 'success');
-      } else {
-        showToast(`${date} 所選醫師皆已有紀錄`, 'info');
-      }
-    }
-
-    function renderDashboard() {
-      document.getElementById('work-days-total').value = workDays.total;
-      document.getElementById('work-days-left').value = workDays.left;
-      const st = getCallStats();
-      document.getElementById('stat-total-target').textContent = st.totalTarget;
-      document.getElementById('stat-total-done-left').textContent = `已完成 ${st.totalDone} / 剩餘 ${st.totalLeft}`;
-      document.getElementById('stat-daily-avg').textContent = `${st.dailyAvg.toFixed(1)} 位`;
-      document.getElementById('stat-daily-remain').textContent = `剩餘日均需補 ${st.dailyRemain.toFixed(1)} 位`;
-
-      const gradeBox = document.getElementById('grade-progress-container');
-      gradeBox.innerHTML = ['A', 'B', 'C'].map(g => {
-        const gDocs = doctors.filter(d => d.grade === g);
-        const target = gDocs.reduce((s, d) => s + Number(d.target || 0), 0);
-        const done = gDocs.reduce((s, d) => s + getDoctorDoneCount(d.id), 0);
-        const pct = target ? Math.min(100, Math.round((done / target) * 100)) : 0;
-        const barColor = g === 'A' ? 'bg-rose-500' : g === 'B' ? 'bg-amber-500' : 'bg-slate-500';
-        return `
-          <div>
-            <div class="flex justify-between text-xs font-semibold mb-1">
-              <span>${g} 級客戶（${gDocs.length} 位）</span>
-              <span>${done} / ${target} 次 (${pct}%)</span>
-            </div>
-            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-              <div class="${barColor} h-full rounded-full transition-all" style="width:${pct}%"></div>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      const onlyInc = document.getElementById('filter-incomplete-only').checked;
-      const rows = doctors.map(d => {
-        const done = getDoctorDoneCount(d.id);
-        return { ...d, done, rem: Math.max(0, Number(d.target || 0) - done) };
-      }).filter(d => !onlyInc || d.rem > 0);
-
-      document.getElementById('dashboard-doctor-list').innerHTML = `
-        <table class="w-full text-xs text-left border-collapse">
-          <thead>
-            <tr class="border-b border-slate-200 text-slate-500">
-              <th class="py-2 px-2">醫院</th>
-              <th class="py-2 px-2">科別</th>
-              <th class="py-2 px-2">醫師名</th>
-              <th class="py-2 px-2">級數</th>
-              <th class="py-2 px-2 text-right">進度</th>
-              <th class="py-2 px-2 text-right">剩餘</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${rows.map(r => `
-              <tr>
-                <td class="py-2 px-2">${escapeHtml(r.hospital)}</td>
-                <td class="py-2 px-2 text-slate-500">${escapeHtml(r.dept || '-')}</td>
-                <td class="py-2 px-2 font-medium">${escapeHtml(r.name)}</td>
-                <td class="py-2 px-2">${escapeHtml(r.grade)}</td>
-                <td class="py-2 px-2 text-right">${r.done}/${r.target}</td>
-                <td class="py-2 px-2 text-right font-semibold ${r.rem > 0 ? 'text-blue-600' : 'text-emerald-600'}">${r.rem}</td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function toggleConcurDone(logId) {
-      const log = logs.find(l => l.id === logId);
-      if (log) {
-        log.concurDone = !(log.concurDone ?? log.veevaDone ?? false);
-        saveData();
-        renderConcurTable();
-      }
-    }
-
-    function updateLogAmount(logId, value) {
-      const log = logs.find(l => l.id === logId);
-      if (log) {
-        log.amount = value === '' ? '' : Number(value);
-        saveData();
-      }
-    }
-
-    function deleteLog(logId) {
-      logs = logs.filter(l => l.id !== logId);
-      saveData();
-      renderConcurTable();
-      renderTodayStats();
-      showToast('已刪除該筆紀錄', 'info');
-    }
-
-    function renderConcurTable() {
-      const sorted = [...logs].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      const el = document.getElementById('concur-log-table');
-      if (!sorted.length) {
-        el.innerHTML = `<p class="text-xs text-slate-500 py-6 text-center">尚無拜訪紀錄，請先至「今日拜訪」儲存行程。</p>`;
-        return;
-      }
-      el.innerHTML = `
-        <table class="w-full text-xs text-left border-collapse">
-          <thead>
-            <tr class="border-b border-slate-200 text-slate-500">
-              <th class="py-2 px-2 whitespace-nowrap">已入 Concur</th>
-              <th class="py-2 px-2 whitespace-nowrap">金額</th>
-              <th class="py-2 px-2 whitespace-nowrap">日期</th>
-              <th class="py-2 px-2 whitespace-nowrap">醫院</th>
-              <th class="py-2 px-2 whitespace-nowrap">醫師名</th>
-              <th class="py-2 px-2 whitespace-nowrap">級數</th>
-              <th class="py-2 px-2 text-right whitespace-nowrap">操作</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${sorted.map(l => {
-              const isDone = Boolean(l.concurDone ?? l.veevaDone ?? false);
-              const amt = l.amount !== undefined && l.amount !== null ? l.amount : '';
-              return `
-                <tr class="${isDone ? 'bg-emerald-50/60 text-slate-500' : ''}">
-                  <td class="py-2 px-2">
-                    <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleConcurDone('${escapeJs(l.id)}')" class="w-4 h-4 rounded text-emerald-600 cursor-pointer" />
-                  </td>
-                  <td class="py-2 px-2">
-                    <input type="number" min="0" step="1" value="${escapeHtml(amt)}" placeholder="輸入金額"
-                      onchange="updateLogAmount('${escapeJs(l.id)}', this.value)"
-                      oninput="updateLogAmount('${escapeJs(l.id)}', this.value)"
-                      class="w-24 border border-slate-300 rounded px-2 py-1 text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500" />
-                  </td>
-                  <td class="py-2 px-2 whitespace-nowrap">${escapeHtml(l.date)}</td>
-                  <td class="py-2 px-2 whitespace-nowrap">${escapeHtml(l.hospital)}</td>
-                  <td class="py-2 px-2 font-medium whitespace-nowrap ${isDone ? 'line-through' : 'text-slate-900'}">${escapeHtml(l.name)}</td>
-                  <td class="py-2 px-2">${escapeHtml(l.grade)}</td>
-                  <td class="py-2 px-2 text-right whitespace-nowrap">
-                    <button type="button" onclick="deleteLog('${escapeJs(l.id)}')" class="text-red-500 hover:underline">刪除</button>
-                  </td>
-                </tr>
-              `;
-            }).join('')}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function exportConcurExcel() {
-      if (!logs.length) return showToast('沒有可匯出的紀錄！', 'error');
-      const rows = logs.map(m => ({
-        日期: m.date,
-        醫院: m.hospital,
-        醫師名: m.name,
-        級數: m.grade,
-        已入Concur: (m.concurDone ?? m.veevaDone) ? '是' : '否',
-        金額: (m.amount !== undefined && m.amount !== null && m.amount !== '') ? Number(m.amount) : ''
-      }));
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '拜訪對帳清單');
-      XLSX.writeFile(wb, `Concur_對帳清單_${todayStr()}.xlsx`);
-      showToast('已匯出 Excel 對帳清單', 'success');
-    }
-
-    function exportVeevaCsv() {
-      if (!logs.length) return showToast('尚無紀錄', 'error');
-      const header = '日期,醫院,醫師名,級數,已入Concur,金額\n';
-      const body = logs.map(l => {
-        const amt = (l.amount !== undefined && l.amount !== null && l.amount !== '') ? l.amount : '';
-        return `${l.date},${l.hospital},${l.name},${l.grade},${(l.concurDone ?? l.veevaDone) ? '是' : '否'},${amt}`;
-      }).join('\n');
-      const blob = new Blob(['\uFEFF' + header + body], { type: 'text/csv;charset=utf-8;' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `Concur_拜訪對帳紀錄_${todayStr()}.csv`;
-      a.click();
-      showToast('已匯出 CSV 對帳紀錄', 'success');
-    }
-
-    function downloadSampleExcel() {
-      const sample = DEFAULT_DOCTORS.map(d => ({
-        醫院: d.hospital,
-        科別: d.dept,
-        醫師姓名: d.name,
-        級數: d.grade,
-        本月目標次數: d.target
-      }));
-      const ws = XLSX.utils.json_to_sheet(sample);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, '客戶名單');
-      XLSX.writeFile(wb, '客戶名單範例.xlsx');
-      showToast('已下載範例 Excel 檔', 'success');
-    }
-
-    function handleExcelUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const wb = XLSX.read(data, { type: 'array' });
-          const ws = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
-          const lines = rows.map(r => {
-            const hospital = r['醫院'] || r['hospital'] || '';
-            const dept = r['科別'] || r['dept'] || '';
-            const name = r['醫師姓名'] || r['醫師名'] || r['name'] || '';
-            const grade = (r['級數'] || r['分級'] || r['grade'] || 'C').toString().toUpperCase();
-            const target = Number(r['本月目標次數'] || r['目標次數'] || r['target'] || 1);
-            return `${hospital},${dept},${name},${grade},${target}`;
-          });
-          document.getElementById('import-textarea').value = lines.join('\n');
-          showToast(`已讀取 ${lines.length} 筆資料至預覽框`, 'success');
-        } catch (err) {
-          showToast('讀取檔案失敗，請確認格式', 'error');
-        }
-      };
-      reader.readAsArrayBuffer(file);
-    }
-
-    function importFromTextarea(append) {
-      const txt = document.getElementById('import-textarea').value.trim();
-      if (!txt) return showToast('請先上傳 Excel 或貼上名單內容', 'error');
-      const parsed = txt.split(/\r?\n/)
-        .map(line => line.split(','))
-        .filter(p => p.length >= 3 && p[0].trim())
-        .map((p, idx) => ({
-          id: 'd_' + Date.now() + '_' + idx + '_' + Math.random().toString(36).slice(2, 5),
-          hospital: p[0].trim(),
-          dept: (p[1] || '').trim(),
-          name: (p[2] || '').trim(),
-          grade: (p[3] || 'C').trim().toUpperCase(),
-          target: Math.max(1, Number((p[4] || '1').trim()) || 1)
-        }));
-      if (!parsed.length) return showToast('格式解析失敗，請確認欄位順序', 'error');
-      doctors = append ? doctors.concat(parsed) : parsed;
-      saveData();
-      populateHospitals();
-      autoSelectDoctors();
-      renderTodayStats();
-      showToast(`已成功${append ? '附加' : '覆蓋匯入'} ${parsed.length} 位醫師！`, 'success');
-    }
-
-    function backupJson() {
-      const blob = new Blob([JSON.stringify({ doctors, logs, workDays }, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `veeva_concur_backup_${todayStr()}.json`;
-      a.click();
-      showToast('已下載 JSON 備份', 'success');
-    }
-
-    function resetMonthlyLogs() {
-      openConfirmModal('確定要清空本月所有拜訪紀錄嗎？（客戶名單與工作天數設定會保留）', () => {
-        logs = [];
-        saveData();
-        renderTodayStats();
-        renderRecommendations();
-        renderDashboard();
-        renderConcurTable();
-        showToast('已清空本月拜訪紀錄！', 'success');
-      });
-    }
-
-    // 初始化
-    window.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('visit-date').value = todayStr();
-      populateHospitals();
-      renderTodayStats();
-      autoSelectDoctors();
-    });
-  </script>
-</body>
-</html>
